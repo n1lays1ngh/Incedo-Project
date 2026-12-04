@@ -42,7 +42,7 @@ public class OfficerController(OfficerService officer) : ControllerBase
 }
 
 [ApiController, Route("agent/tickets"), Authorize(Roles = "SupportAgent")]
-public class AgentController(AgentService agent) : ControllerBase
+public class AgentController(AgentService agent, AiAssistService assistant) : ControllerBase
 {
     [HttpGet]
     public Task<IReadOnlyList<TicketSummary>> List(CancellationToken ct) => agent.ListAsync(ct);
@@ -50,9 +50,14 @@ public class AgentController(AgentService agent) : ControllerBase
     [HttpGet("{id:guid}")]
     public Task<AgentTicketDetail> Get(Guid id, CancellationToken ct) => agent.GetAsync(id, ct);
 
+    /// <summary>Summary, sentiment, category, next-best actions and a draft reply. Nothing is sent to the customer.</summary>
+    [HttpPost("{id:guid}/analyze")]
+    public Task<AiSuggestionResponse> Analyze(Guid id, CancellationToken ct) => assistant.AnalyzeAsync(User.UserId(), id, ct);
+
+    /// <summary>Sends the agent's (edited) reply. Pass SuggestionId when the reply started from an AI draft.</summary>
     [HttpPost("{id:guid}/reply")]
-    public Task<AgentTicketDetail> Reply(Guid id, TicketMessageRequest request, CancellationToken ct) =>
-        agent.ReplyAsync(User.UserId(), id, request.Body, ct);
+    public Task<AgentTicketDetail> Reply(Guid id, AgentReplyRequest request, CancellationToken ct) =>
+        agent.ReplyAsync(User.UserId(), id, request.Body, request.SuggestionId, ct);
 
     [HttpPost("{id:guid}/close")]
     public Task<AgentTicketDetail> Close(Guid id, CancellationToken ct) => agent.CloseAsync(User.UserId(), id, ct);

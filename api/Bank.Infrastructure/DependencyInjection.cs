@@ -18,6 +18,19 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
         services.AddScoped<IAppDb>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddSingleton<IdleConnectionGuard>();
+
+        // AI assistant. Writer is always Gemini. Decisions: "jev" (Vercel AI Gateway), "cloudflare" (Jev on Workers AI) or "gemini".
+        services.AddSingleton<AiHttp>();
+        services.AddSingleton<GeminiApi>();
+        services.AddSingleton<ILlmClient, GeminiWriter>();
+        switch ((configuration["Ai:DecisionProvider"] ?? "jev").Trim().ToLowerInvariant())
+        {
+            case "jev": services.AddSingleton<IDecisionModel, JevDecisionModel>(); break;
+            case "cloudflare": services.AddSingleton<IDecisionModel, CloudflareJevDecisionModel>(); break;
+            case "gemini": services.AddSingleton<IDecisionModel, GeminiDecisionModel>(); break;
+            default: throw new InvalidOperationException("Ai:DecisionProvider must be \"jev\", \"cloudflare\" or \"gemini\".");
+        }
 
         services.AddSingleton<CryptoKeys>();
         services.AddSingleton<IPiiCipher, AesGcmPiiCipher>();

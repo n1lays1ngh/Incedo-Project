@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
+    public DbSet<AiSuggestion> AiSuggestions => Set<AiSuggestion>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => Database.BeginTransactionAsync(ct);
 
@@ -152,6 +153,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BankApplication>().WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<AiSuggestion>(e =>
+        {
+            e.HasIndex(x => new { x.TicketId, x.CreatedAt });
+            e.HasOne<Ticket>().WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Summary).HasMaxLength(2000);
+            e.Property(x => x.DraftReply).HasMaxLength(4000);
+            e.Property(x => x.FinalReply).HasMaxLength(4000);
+            e.Property(x => x.Sentiment).HasMaxLength(32);
+            e.Property(x => x.Category).HasMaxLength(32);
+            e.Property(x => x.Actions).HasMaxLength(2000);
+            e.Property(x => x.DecisionProvider).HasMaxLength(64);
+            e.Property(x => x.WriterProvider).HasMaxLength(64);
+            e.Property(x => x.DecisionError).HasMaxLength(32);
+            e.Property(x => x.WriterError).HasMaxLength(32);
         });
 
         // Ids are created in code, so EF must always insert a new entity rather than treat it as existing.

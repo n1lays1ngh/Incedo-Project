@@ -92,6 +92,15 @@ if (args.Contains("--seed"))
 
 app.UseExceptionHandler();
 
+// Drop connections that went stale while Lambda was frozen, before this request touches the database.
+var idleGuard = app.Services.GetRequiredService<IdleConnectionGuard>();
+app.Use((context, next) =>
+{
+    if (idleGuard.BeforeRequest())
+        app.Logger.LogInformation("Idle for over {Seconds}s; cleared pooled database connections.", IdleConnectionGuard.IdleLimit.TotalSeconds);
+    return next(context);
+});
+
 if (app.Environment.IsDevelopment())
 {
     // Swagger sits before authorization because the fallback policy would otherwise block its pages.

@@ -18,7 +18,15 @@ export interface Notification { id: string; type: string; message: string; isRea
 export interface TicketSummary { id: string; subject: string; status: string; applicationId: string | null; createdAt: string }
 export interface TicketMessage { id: string; fromStaff: boolean; body: string; at: string }
 export interface TicketDetail extends TicketSummary { messages: TicketMessage[] }
-export interface AgentTicket { ticket: TicketDetail; customer: { customerName: string | null; applications: ApplicationSummary[]; kyc: { type: string; status: string }[] } }
+export interface AiScore { label: string; probability: number | null; confident: boolean }
+export interface AiSuggestion {
+  id: string; summary: string | null; draftReply: string | null
+  sentiment: AiScore | null; category: AiScore | null; actions: AiScore[]; recommendedActions: string[]
+  lowConfidence: boolean; decisionAvailable: boolean; writerAvailable: boolean
+  decisionError: string | null; writerError: string | null; decisionProvider: string | null; writerProvider: string | null
+  latencyMs: number; createdAt: string; finalReply: string | null
+}
+export interface AgentTicket { ticket: TicketDetail; customer: { customerName: string | null; applications: ApplicationSummary[]; kyc: { type: string; status: string }[] }; latestSuggestion: AiSuggestion | null }
 export interface QueueItem { id: string; productCode: string; customerName: string; status: string; assignedToMe: boolean; createdAt: string }
 export interface OfficerApplication { application: ApplicationDetail; customerId: string; assignedOfficerId: string | null; assignedToMe: boolean; profile: Profile | null }
 export interface AuditEntry { id: number; actorId: string; action: string; entityType: string; entityId: string; at: string }

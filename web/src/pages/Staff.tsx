@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import type { AgentTicket, AuditEntry, KycDocument, OfficerApplication, QueueItem, TicketSummary } from '../api'
-import { Alert, Amount, Badge, Empty, Field, Loading, PageHead, Panel, Ref, Timeline, dateOnly, dateTime, label, messageOf, percent, useLoad } from '../ui'
+import type { AgentTicket, AiScore, AiSuggestion, AuditEntry, KycDocument, OfficerApplication, QueueItem, TicketSummary } from '../api'
+import { Alert, Amount, Badge, Empty, Field, Loading, PageHead, Panel, Ref, Skeleton, Timeline, dateOnly, dateTime, label, messageOf, percent, useLoad } from '../ui'
 
 export function QueuePage() {
   const navigate = useNavigate()
@@ -240,10 +240,120 @@ export function AgentTicketsPage() {
   )
 }
 
+const SENTIMENT_TEXT: Record<string, string> = { angry: 'Angry', frustrated: 'Frustrated', neutral: 'Neutral', satisfied: 'Satisfied' }
+const SENTIMENT_TONE: Record<string, string> = { angry: 'bad', frustrated: 'warn', neutral: '', satisfied: 'good' }
+const CATEGORY_TEXT: Record<string, string> = { kyc_issue: 'KYC issue', loan_status: 'Loan status', account_opening: 'Account opening', documents: 'Documents', general_query: 'General query' }
+const ACTION_TEXT: Record<string, string> = {
+  request_document: 'Request a document', reverify_kyc: 'Re-verify KYC', escalate_to_officer: 'Escalate to the officer',
+  explain_rejection: 'Explain the rejection', share_loan_eligibility: 'Share loan eligibility', close_resolved: 'Close as resolved',
+}
+const pct = (p: number | null) => (p == null ? '–' : `${Math.round(p * 100)}%`)
+
+function ScoreBar({ score, text }: { score: AiScore; text: string }) {
+  return (
+    <div className={`ai-bar ${score.confident ? 'confident' : ''}`}>
+      <span className="ai-bar-label">{text}</span>
+      <span className="ai-bar-track" aria-hidden="true"><span style={{ width: `${Math.round((score.probability ?? 0) * 100)}%` }} /></span>
+      <span className="ai-bar-value">{pct(score.probability)}</span>
+    </div>
+  )
+}
+
+/** The AI assistant panel. It only suggests; the agent edits and sends the reply themselves. */
+function Assistant({ ticketId, suggestion, closed, onAnalyzed, onUseDraft }: {
+  ticketId: string; suggestion: AiSuggestion | null; closed: boolean
+  onAnalyzed: (s: AiSuggestion) => void; onUseDraft: (s: AiSuggestion) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const analyze = async () => {
+    setBusy(true); setError('')
+    try { onAnalyzed(await api.post<AiSuggestion>(`/agent/tickets/${ticketId}/analyze`)) } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
+  }
+
+  const s = suggestion
+  return (
+    <section className="panel ai">
+      <header className="panel-head">
+        <h2>Assistant</h2>
+        <span className="ai-tag">AI · suggestions only</span>
+      </header>
+      {busy ? (
+        <div className="panel-body"><p className="muted small-text" style={{ marginBottom: 4 }}>Reading the conversation…</p><Skeleton lines={6} /></div>
+      ) : !s ? (
+        <div className="panel-body">
+          <Alert>{error}</Alert>
+          <p className="muted small-text">Get a summary, the customer's sentiment, the likely category, suggested next steps and a draft reply. Names and ID numbers are masked before anything is sent to the AI.</p>
+          <div style={{ marginTop: 14 }}><button onClick={() => void analyze()}>Analyze ticket</button></div>
+        </div>
+      ) : (
+        <>
+          <div className="panel-body ai-body">
+            <Alert>{error}</Alert>
+
+            <div className="ai-section">
+              <div className="eyebrow">Summary</div>
+              {s.summary ? <p>{s.summary}</p> : <p className="ai-missing">Summary unavailable. {s.writerError}</p>}
+            </div>
+
+            <div className="ai-section">
+              <div className="eyebrow">Signals</div>
+              {s.decisionAvailable && s.sentiment && s.category ? (
+                <dl className="facts">
+                  <dt>Sentiment</dt>
+                  <dd><span className={`badge ${SENTIMENT_TONE[s.sentiment.label] ?? ''}`}>{SENTIMENT_TEXT[s.sentiment.label] ?? s.sentiment.label}</span> <span className={`ai-p ${s.sentiment.confident ? '' : 'low'}`}>{pct(s.sentiment.probability)}</span></dd>
+                  <dt>Category</dt>
+                  <dd>{CATEGORY_TEXT[s.category.label] ?? s.category.label} <span className={`ai-p ${s.category.confident ? '' : 'low'}`}>{pct(s.category.probability)}</span></dd>
+                </dl>
+              ) : <p className="ai-missing">Signals unavailable. {s.decisionError}</p>}
+            </div>
+
+            {s.decisionAvailable && (
+              <div className="ai-section">
+                <div className="eyebrow">Next best action</div>
+                {s.lowConfidence ? (
+                  <Alert tone="warn"><span><b>Low confidence.</b> The assistant isn't sure enough to recommend a next step. Use your judgment.</span></Alert>
+                ) : (
+                  <ol className="ai-recs">{s.recommendedActions.map((a) => <li key={a}>{ACTION_TEXT[a] ?? a}<span className="ai-p">{pct(s.actions.find((x) => x.label === a)?.probability ?? null)}</span></li>)}</ol>
+                )}
+                <details className="ai-details">
+                  <summary>All action scores</summary>
+                  {s.actions.map((a) => <ScoreBar key={a.label} score={a} text={ACTION_TEXT[a.label] ?? a.label} />)}
+                  <p className="muted small-text">Recommended only at 70% or above.</p>
+                </details>
+              </div>
+            )}
+
+            <div className="ai-section">
+              <div className="eyebrow">Draft reply</div>
+              {s.draftReply ? (
+                <>
+                  <blockquote className="ai-draft">{s.draftReply}</blockquote>
+                  {!closed && <button className="secondary small" onClick={() => onUseDraft(s)}>Use as starting point</button>}
+                  {s.finalReply && <p className="muted small-text" style={{ marginTop: 8 }}>A reply based on this draft was sent.</p>}
+                </>
+              ) : <p className="ai-missing">Draft unavailable. {s.writerError}</p>}
+            </div>
+          </div>
+          <footer className="panel-foot">
+            <span className="muted small-text" title={[s.decisionProvider, s.writerProvider].filter(Boolean).join(' · ')}>
+              {(s.latencyMs / 1000).toFixed(1)} s · {dateTime(s.createdAt)}
+            </span>
+            <button className="ghost small" onClick={() => void analyze()}>Re-analyze</button>
+          </footer>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function AgentTicketPage() {
   const { id } = useParams()
   const state = useLoad(() => api.get<AgentTicket>(`/agent/tickets/${id}`), [id])
   const [body, setBody] = useState('')
+  const [fromSuggestion, setFromSuggestion] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<AiSuggestion | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -252,8 +362,15 @@ export function AgentTicketPage() {
     try { await action(); await state.reload() } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
   }
 
+  const applyDraft = (s: AiSuggestion) => {
+    if (body.trim() && !window.confirm('Replace what you have typed with the AI draft?')) return
+    setBody(s.draftReply ?? '')
+    setFromSuggestion(s.id)
+    document.getElementById('agent-reply')?.focus()
+  }
+
   return (
-    <Loading state={state} lines={8}>{({ ticket: t, customer }) => (
+    <Loading state={state} lines={8}>{({ ticket: t, customer, latestSuggestion }) => (
       <>
         <PageHead
           eyebrow="Support ticket"
@@ -272,10 +389,17 @@ export function AgentTicketPage() {
               ))}
             </section>
             {t.status !== 'Closed' && (
-              <form className="panel" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.post(`/agent/tickets/${id}/reply`, { body }); setBody('') }) }}>
+              <form className="panel" onSubmit={(e) => {
+                e.preventDefault()
+                void run(async () => {
+                  await api.post(`/agent/tickets/${id}/reply`, { body, suggestionId: fromSuggestion })
+                  setBody(''); setFromSuggestion(null); setFresh(null)
+                })
+              }}>
                 <div className="panel-body form">
                   <Alert>{error}</Alert>
-                  <Field label="Reply to customer" hint="Review carefully. The customer sees exactly what you send."><textarea required maxLength={4000} rows={5} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+                  {fromSuggestion && <p className="ai-note">Started from the AI draft. Edit it so it's right for this customer. Only what you send is shared.</p>}
+                  <Field label="Reply to customer" hint="Review carefully. The customer sees exactly what you send."><textarea id="agent-reply" required maxLength={4000} rows={fromSuggestion ? 9 : 5} value={body} onChange={(e) => { setBody(e.target.value); if (!e.target.value.trim()) setFromSuggestion(null) }} /></Field>
                 </div>
                 <footer className="panel-foot">
                   <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => api.post(`/agent/tickets/${id}/close`))}>Close ticket</button>
@@ -284,6 +408,8 @@ export function AgentTicketPage() {
               </form>
             )}
           </div>
+          <div className="stack">
+          <Assistant ticketId={t.id} suggestion={fresh ?? latestSuggestion} closed={t.status === 'Closed'} onAnalyzed={setFresh} onUseDraft={applyDraft} />
           <Panel title="Customer context">
             <div className="eyebrow" style={{ marginBottom: 4 }}>Applications</div>
             {customer.applications.length === 0 ? <p className="muted small-text">None.</p> : (
@@ -294,6 +420,7 @@ export function AgentTicketPage() {
               <ul className="checklist">{customer.kyc.map((k) => <li key={k.type}><span>{label(k.type)}</span><Badge value={k.status} /></li>)}</ul>
             )}
           </Panel>
+          </div>
         </div>
       </>
     )}</Loading>

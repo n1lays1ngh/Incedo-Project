@@ -1,7 +1,7 @@
 # Bank Portal
 
 A banking web app for savings account and loan applications, with customer, officer, support agent, and admin roles.
-The AI support assistant is a separate module and is not built yet.
+The support agent console includes an AI assistant for tickets.
 
 ## Stack
 
@@ -46,7 +46,36 @@ dotnet test api/Bank.sln
 
 See [docs/deploy.md](docs/deploy.md). Two scripts create the AWS resources and prepare the Neon database. GitHub Actions deploys the API on every push to `main`, and Vercel deploys the web app.
 
-## Adding the AI module
+## AI support assistant
 
-Add `POST /agent/tickets/{id}/analyze`, the `AiSuggestions` table, and the `IDecisionModel` and `ILlmClient` interfaces.
-The ticket module, agent console, and human-approved reply flow are already in place.
+On a ticket, the support agent clicks **Analyze ticket** (`POST /agent/tickets/{id}/analyze`). The API then:
+
+1. Loads the conversation plus the customer's application and KYC status, and masks PAN, Aadhaar, email and phone numbers. No names or ids are sent.
+2. Calls two models in parallel, each with a timeout and one retry:
+   - **Jev** (`IDecisionModel`, `/v1/decisions` on AICredits or Vercel AI Gateway) answers typed questions: sentiment, category, and a yes/no probability for each next-best action.
+   - **Gemini Flash-Lite** (`ILlmClient`) writes a 2–3 sentence summary and a draft reply as structured JSON.
+3. Applies the confidence rule. If the category or every action is below 0.7, it returns `lowConfidence` and no recommendation.
+4. Saves the result to `AiSuggestions`, including latency and which section failed. If one model fails, the other's result is still returned.
+
+The agent can copy the draft into the reply box, edit it, and send it. Nothing is sent automatically. The sent text is saved as `FinalReply` next to `DraftReply`.
+
+Keys are never committed. To store them, use hidden input:
+
+```bash
+./scripts/ai-keys.sh local
+```
+
+```bash
+./scripts/ai-keys.sh cloud
+```
+
+`DECISION_PROVIDER` sets who answers the decisions:
+- `cloudflare` (the default): Jev on Cloudflare Workers AI, using a Cloudflare Account ID and a Workers AI API token. Covered by Workers AI's daily free allowance.
+- `aicredits`: Jev through AICredits (aicredits.in), billed in INR, using an AICredits API key. Sends TypeSafe's native request format (`Jev:Format=native`).
+- `jev`: Jev on Vercel AI Gateway. Needs paid gateway credit.
+- `gemini`: the Gemini fallback. Needs no extra key.
+
+The summary and draft reply always use Gemini.
+Only synthetic data should be used with the free-tier models.
+
+To see why a provider rejects a request, set `Ai:LogProviderErrors=true` locally. The provider's error message is then logged. It is off by default because providers can echo request content in error messages.

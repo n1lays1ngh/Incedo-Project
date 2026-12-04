@@ -60,7 +60,31 @@ public record TicketMessageResponse(Guid Id, bool FromStaff, string Body, DateTi
 public record TicketDetail(Guid Id, string Subject, string Status, Guid? ApplicationId, DateTime CreatedAt, IReadOnlyList<TicketMessageResponse> Messages);
 public record AgentCustomerContext(string? CustomerName, IReadOnlyList<ApplicationSummary> Applications, IReadOnlyList<KycStatusItem> Kyc);
 public record KycStatusItem(string Type, string Status);
-public record AgentTicketDetail(TicketDetail Ticket, AgentCustomerContext Customer);
+public record AgentTicketDetail(TicketDetail Ticket, AgentCustomerContext Customer, AiSuggestionResponse? LatestSuggestion);
+
+/// <summary>SuggestionId links the sent reply to the AI draft it was edited from (FinalReply is saved next to DraftReply).</summary>
+public record AgentReplyRequest([Required, MaxLength(4000)] string Body, Guid? SuggestionId);
+
+// AI assistant
+public record AiScore(string Label, double? Probability, bool Confident);
+public record AiSuggestionResponse(
+    Guid Id,
+    string? Summary,
+    string? DraftReply,
+    AiScore? Sentiment,
+    AiScore? Category,
+    IReadOnlyList<AiScore> Actions,
+    IReadOnlyList<string> RecommendedActions,
+    bool LowConfidence,
+    bool DecisionAvailable,
+    bool WriterAvailable,
+    string? DecisionError,
+    string? WriterError,
+    string? DecisionProvider,
+    string? WriterProvider,
+    int LatencyMs,
+    DateTime CreatedAt,
+    string? FinalReply);
 
 // Officer
 public record QueueItem(Guid Id, string ProductCode, string CustomerName, string Status, bool AssignedToMe, DateTime CreatedAt);

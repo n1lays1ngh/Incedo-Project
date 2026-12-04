@@ -78,18 +78,33 @@ public sealed class AgentService(IAppDb db, EmailQueue emails)
             .OrderBy(d => d.Type)
             .ToListAsync(ct);
 
+        var latest = await db.AiSuggestions.AsNoTracking()
+            .Where(s => s.TicketId == id)
+            .OrderByDescending(s => s.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
         return new AgentTicketDetail(TicketService.ToDetail(ticket), new AgentCustomerContext(
             name,
             applications.Select(ApplicationService.ToSummary).ToList(),
-            kyc.Select(d => new KycStatusItem(d.Type.ToString(), d.Status.ToString())).ToList()));
+            kyc.Select(d => new KycStatusItem(d.Type.ToString(), d.Status.ToString())).ToList()),
+            latest is null ? null : AiAssistService.ToResponse(latest));
     }
 
-    public async Task<AgentTicketDetail> ReplyAsync(Guid agentId, Guid id, string body, CancellationToken ct)
+    /// <summary>The agent's own words are what gets sent. If they started from an AI draft, the final text is saved next to it.</summary>
+    public async Task<AgentTicketDetail> ReplyAsync(Guid agentId, Guid id, string body, Guid? suggestionId, CancellationToken ct)
     {
         var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw Errors.NotFound("Ticket not found.");
         if (ticket.Status == TicketStatus.Closed) throw Errors.Conflict("This ticket is closed.");
 
         var text = body.Trim();
+        if (text.Length == 0) throw Errors.BadRequest("Reply cannot be empty.");
+        if (suggestionId is { } sid)
+        {
+            var suggestion = await db.AiSuggestions.FirstOrDefaultAsync(s => s.Id == sid && s.TicketId == id, ct)
+                ?? throw Errors.NotFound("Suggestion not found for this ticket.");
+            suggestion.FinalReply = text;
+            suggestion.RepliedAt = DateTime.UtcNow;
+        }
         db.TicketMessages.Add(new TicketMessage { TicketId = id, AuthorId = agentId, Body = text });
         ticket.Status = TicketStatus.Answered;
         db.AuditLogs.Add(new AuditLog { ActorId = agentId, Action = "TicketReplied", EntityType = "Ticket", EntityId = id.ToString() });

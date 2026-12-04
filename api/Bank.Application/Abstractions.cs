@@ -21,6 +21,7 @@ public interface IAppDb
     DbSet<Notification> Notifications { get; }
     DbSet<Ticket> Tickets { get; }
     DbSet<TicketMessage> TicketMessages { get; }
+    DbSet<AiSuggestion> AiSuggestions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
