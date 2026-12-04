@@ -3,6 +3,7 @@ import type { DependencyList, ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, getSession, logout, subscribe } from './api'
 import type { HistoryItem, Notification, Role, Session } from './api'
+import { AssistantWidget } from './assistant'
 
 export function useSession() {
   const [session, setSession] = useState<Session | null>(getSession())
@@ -261,6 +262,7 @@ export function Layout() {
         </div>
         <main className="content"><Outlet /></main>
       </div>
+      {session.role === 'Customer' && <AssistantWidget />}
     </div>
   )
 }

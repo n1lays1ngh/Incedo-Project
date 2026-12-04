@@ -29,6 +29,8 @@ export interface AiSuggestion {
 export interface AgentTicket { ticket: TicketDetail; customer: { customerName: string | null; applications: ApplicationSummary[]; kyc: { type: string; status: string }[] }; latestSuggestion: AiSuggestion | null }
 export interface QueueItem { id: string; productCode: string; customerName: string; status: string; assignedToMe: boolean; createdAt: string }
 export interface OfficerApplication { application: ApplicationDetail; customerId: string; assignedOfficerId: string | null; assignedToMe: boolean; profile: Profile | null }
+export interface AssistantStart { greeting: string; insights: string[]; suggestedQuestions: string[] }
+export interface AssistantReply { reply: string; suggestedQuestions: string[]; suggestTicket: boolean; applicationId: string | null; available: boolean }
 export interface AuditEntry { id: number; actorId: string; action: string; entityType: string; entityId: string; at: string }
 
 export class ApiError extends Error {

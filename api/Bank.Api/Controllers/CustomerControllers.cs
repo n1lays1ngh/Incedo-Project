@@ -115,3 +115,14 @@ public class TicketsController(TicketService tickets) : ControllerBase
     public Task<TicketDetail> AddMessage(Guid id, TicketMessageRequest request, CancellationToken ct) =>
         tickets.AddMessageAsync(User.UserId(), id, request.Body, ct);
 }
+
+[ApiController, Route("assistant"), Authorize(Roles = "Customer")]
+public class AssistantController(CustomerAssistantService assistant) : ControllerBase
+{
+    [HttpGet("start")]
+    public Task<AssistantStartResponse> Start(CancellationToken ct) => assistant.StartAsync(User.UserId(), ct);
+
+    [HttpPost("chat")]
+    public Task<AssistantChatResponse> Chat(AssistantChatRequest request, CancellationToken ct) =>
+        assistant.ChatAsync(User.UserId(), request, ct);
+}

@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<TicketService>();
         services.AddScoped<AgentService>();
         services.AddScoped<AiAssistService>();
+        services.AddScoped<CustomerAssistantService>();
         services.AddScoped<AdminService>();
         return services;
     }

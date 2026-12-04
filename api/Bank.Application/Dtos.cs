@@ -98,3 +98,12 @@ public record ViewUrlResponse(string Url);
 public record AuditResponse(long Id, Guid ActorId, string Action, string EntityType, string EntityId, DateTime At);
 public record CreateStaffRequest([Required, EmailAddress, MaxLength(254)] string Email, [Required, MinLength(8), MaxLength(128)] string Password, Role Role);
 public record StaffResponse(Guid Id, string Email, string Role);
+
+// Customer assistant
+public record AssistantStartResponse(string Greeting, IReadOnlyList<string> Insights, IReadOnlyList<string> SuggestedQuestions);
+/// <param name="Role">"customer" or "assistant".</param>
+public record AssistantTurn([Required, MaxLength(16)] string Role, [Required, MaxLength(2000)] string Text);
+public record AssistantChatRequest([Required, MaxLength(CustomerAssistantService.MaxTurns)] List<AssistantTurn> Messages);
+/// <param name="ApplicationId">The customer's application the answer is about, used to link a support ticket.</param>
+/// <param name="Available">False when the model could not answer; the reply is then a fixed fallback message.</param>
+public record AssistantChatResponse(string Reply, IReadOnlyList<string> SuggestedQuestions, bool SuggestTicket, Guid? ApplicationId, bool Available);

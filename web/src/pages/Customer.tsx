@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, api, uploadDocument } from '../api'
 import type { ApplicationDetail, ApplicationSummary, EmiPreview, KycDocument, Notification, Product, Profile, TicketDetail, TicketSummary } from '../api'
 import { Alert, Amount, Badge, Empty, Field, Loading, PageHead, Panel, Ref, Skeleton, Timeline, dateOnly, dateTime, label, messageOf, money, percent, useLoad } from '../ui'
@@ -403,9 +403,11 @@ export function TicketsPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const applicationId = params.get('applicationId')
+  // The assistant can open this page with the customer's question filled in; they still review and send it.
+  const prefill = (useLocation().state ?? {}) as { subject?: string; body?: string }
   const state = useLoad(() => api.get<TicketSummary[]>('/tickets'), [])
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
+  const [subject, setSubject] = useState(prefill.subject ?? '')
+  const [body, setBody] = useState(prefill.body ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 

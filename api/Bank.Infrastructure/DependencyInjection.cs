@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<AiHttp>();
         services.AddSingleton<GeminiApi>();
         services.AddSingleton<ILlmClient, GeminiWriter>();
+        services.AddSingleton<ICustomerChatModel, GeminiCustomerChat>();
         switch ((configuration["Ai:DecisionProvider"] ?? "jev").Trim().ToLowerInvariant())
         {
             case "jev": services.AddSingleton<IDecisionModel, JevDecisionModel>(); break;

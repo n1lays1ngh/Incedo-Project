@@ -1,7 +1,7 @@
 # Bank Portal
 
 A banking web app for savings account and loan applications, with customer, officer, support agent, and admin roles.
-The support agent console includes an AI assistant for tickets.
+Support agents get an AI assistant for tickets, and customers get an AI assistant chat for questions about their own applications.
 
 ## Stack
 
@@ -79,3 +79,20 @@ The summary and draft reply always use Gemini.
 Only synthetic data should be used with the free-tier models.
 
 To see why a provider rejects a request, set `Ai:LogProviderErrors=true` locally. The provider's error message is then logged. It is off by default because providers can echo request content in error messages.
+
+## Customer assistant
+
+Signed-in customers see an **Ask the assistant** button on every page. It opens a chat that:
+
+- Shows a greeting, "what to do next" tips and three starter questions (`GET /assistant/start`). These come from fixed rules on the customer's status, so they cost nothing and are always correct.
+- Answers questions with Gemini (`POST /assistant/chat`). It uses how the portal works, the two products, and the customer's own applications, officer reasons, salary slip and KYC status. Each answer comes with 2–3 suggested follow-up questions.
+- Offers **Raise a support ticket** when a person should look at it. This fills in the ticket form, linked to the right application, and the customer still sends it themselves.
+
+Safeguards:
+- It only answers and cannot act. It cannot approve, submit, change or upload anything.
+- It sees only the signed-in customer's own data, and no names or ids. PAN, Aadhaar, phone numbers and emails are masked in what is sent and in the answer.
+- Customer messages are treated as questions, not instructions. It declines off-topic requests such as investment advice.
+- Each customer gets 30 messages per hour. This is counted from the audit log, so it holds across Lambda instances.
+- The conversation stays in the browser. Only an audit row is stored, with no message text.
+- If Gemini fails, it gives a fixed fallback message with a ticket button instead of an error.
+

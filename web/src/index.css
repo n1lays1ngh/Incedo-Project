@@ -503,3 +503,27 @@ main.content { padding: var(--s6) var(--s6) var(--s8); max-width: 1240px; displa
   .page-head { flex-direction: column; align-items: flex-start; }
   .specimen .steps { grid-template-columns: 1fr 1fr; }
 }
+
+/* ==========================================================================
+   Customer assistant (floating panel)
+   ========================================================================== */
+.assist-launch { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 30; box-shadow: 0 8px 24px -10px rgba(22, 27, 24, 0.45); }
+.assist { position: fixed; right: var(--s5); bottom: 76px; z-index: 30; width: min(400px, calc(100vw - 32px)); height: min(600px, calc(100vh - 110px));
+  display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: 0 18px 48px -16px rgba(22, 27, 24, 0.3); }
+.assist-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 8px 8px 8px var(--s4); border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.assist-log { flex: 1; overflow: auto; padding: var(--s4); display: flex; flex-direction: column; gap: 10px; }
+.assist-msg { max-width: 88%; padding: 8px 12px; border-radius: var(--r); font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.assist-msg.bot { align-self: flex-start; background: var(--canvas); border: 1px solid var(--line-soft); color: var(--ink-2); }
+.assist-msg.me { align-self: flex-end; background: var(--primary); color: var(--on-primary); }
+.assist-insights { border-left: 3px solid var(--info); background: var(--info-bg); padding: 8px 12px; border-radius: var(--r-sm); }
+.assist-insights ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.assist-ticket { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r); font-size: 13px; color: var(--ink-2); }
+.assist-error { font-size: 13px; color: var(--neg); background: var(--neg-bg); padding: 8px 12px; border-radius: var(--r-sm); }
+.assist-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 var(--s4) 10px; }
+.chip { font-size: 13px; font-weight: 400; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--primary); border: 1px solid var(--line); white-space: normal; text-align: left; }
+.chip:hover { background: var(--primary-tint); border-color: var(--primary); }
+.assist-form { display: flex; gap: 8px; align-items: flex-end; padding: 10px var(--s4); border-top: 1px solid var(--line-soft); }
+.assist-form textarea { flex: 1; resize: none; font-size: 14px; }
+.assist-foot { padding: 0 var(--s4) 10px; font-size: 11px; color: var(--muted); }
+@media print { .assist, .assist-launch { display: none; } }
