@@ -220,6 +220,57 @@ public class AnalyzeTicketTests
     }
 
     [Fact]
+    public async Task Context_includes_linked_application_reasons_and_salary_slip()
+    {
+        var (db, id) = await ArrangeAsync();
+        var loanProduct = new Product { Id = 2, Code = ProductCodes.Loan, Name = "Personal Loan", AnnualInterestRate = 11.5m };
+        var savingsProduct = new Product { Id = 1, Code = ProductCodes.Savings, Name = "Savings Account" };
+        db.Products.AddRange(loanProduct, savingsProduct);
+
+        var loan = new BankApplication { CustomerId = Customer, ProductId = 2, CreatedAt = new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc) };
+        loan.ApplyTransition(ApplicationStatus.Submitted, null);
+        loan.ApplyTransition(ApplicationStatus.UnderReview, null);
+        loan.ApplyTransition(ApplicationStatus.ActionRequired, "Salary slip is blurry, upload a clearer copy");
+        var savings = new BankApplication { CustomerId = Customer, ProductId = 1, RejectionCategory = RejectionCategory.Documents, RejectionReason = "Address proof expired" };
+        savings.ApplyTransition(ApplicationStatus.Submitted, null);
+        savings.ApplyTransition(ApplicationStatus.UnderReview, null);
+        savings.ApplyTransition(ApplicationStatus.Rejected, "Address proof expired");
+        db.Applications.AddRange(loan, savings);
+        db.ApplicationStatusHistory.Add(new ApplicationStatusHistory
+        {
+            ApplicationId = loan.Id, FromStatus = ApplicationStatus.UnderReview, ToStatus = ApplicationStatus.ActionRequired,
+            ChangedBy = Guid.NewGuid(), Reason = "Salary slip is blurry, call 9876543210 if unsure",
+        });
+        db.KycDocuments.AddRange(
+            new KycDocument { CustomerId = Customer, ApplicationId = loan.Id, Type = KycDocumentType.SalarySlip, S3Key = "k1",
+                Status = KycDocumentStatus.Rejected, RejectReason = "Image is blurry" },
+            new KycDocument { CustomerId = Customer, Type = KycDocumentType.Pan, S3Key = "k2",
+                Status = KycDocumentStatus.Rejected, RejectReason = "Name does not match PAN ABCDE1234F" },
+            new KycDocument { CustomerId = Customer, Type = KycDocumentType.Aadhaar, S3Key = "k3", Status = KycDocumentStatus.Verified });
+
+        var ticket = await db.Tickets.SingleAsync(t => t.Id == id);
+        ticket.ApplicationId = loan.Id;
+        await db.SaveChangesAsync();
+
+        var decisions = new FakeDecisions(_ => Confident);
+        await Service(db, decisions, new FakeWriter(_ => Draft)).AnalyzeAsync(Agent, id, CancellationToken.None);
+        var state = decisions.LastState!;
+
+        Assert.Contains("The ticket is about the customer's Personal Loan application", state);
+        Assert.Contains("- Personal Loan: Action Required (opened 2026-11-20) [this ticket is about it]", state);
+        Assert.Contains("Officer's reason: Salary slip is blurry, call [phone] if unsure", state);
+        Assert.Contains("Salary slip: Rejected (reason: Image is blurry)", state);
+        Assert.Contains("- Savings Account: Rejected", state);
+        Assert.Contains("Officer's reason: Documents: Address proof expired", state);
+        Assert.Contains("- Pan: Rejected (reason: Name does not match PAN XXXXXX234F)", state);
+        Assert.Contains("- Aadhaar: Verified", state);
+        Assert.Contains("- Address Proof: not uploaded", state);
+        Assert.DoesNotContain("9876543210", state);
+        Assert.DoesNotContain("ABCDE1234F", state);
+        Assert.DoesNotContain(loan.Id.ToString(), state);
+    }
+
+    [Fact]
     public async Task Confident_result_is_saved_with_recommendation()
     {
         var (db, id) = await ArrangeAsync();
