@@ -1,0 +1,13 @@
+{
+  "name": "bank-portal-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Records the Bank Portal demo as an MP4 with Playwright. Not part of the app.",
+  "scripts": {
+    "record:local": "node record.mjs local",
+    "record:live": "node record.mjs live"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

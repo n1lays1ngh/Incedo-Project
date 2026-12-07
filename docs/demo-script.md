@@ -4,6 +4,8 @@ About 12 minutes, plus questions. One loan goes through the whole journey: apply
 
 ## Before the demo
 
+A recorded version of this walkthrough can be made with `scripts/demo-video` (see the README there).
+
 - [ ] **Warm up the API** a minute before you start. Open `<API_URL>/health` (the URL is in `.dev/cloud.env`) and the site once, because the first request after idle starts a cold Lambda.
 - [ ] **Sign-in details** for the four demo accounts are in `.dev/cloud-credentials.txt` (git-ignored). Don't show this file on screen.
 - [ ] **Open four tabs** on https://incedoproject.vercel.app, one per role. Each tab keeps its own sign-in, so you can switch roles without signing out.
@@ -47,9 +49,8 @@ Tab 2, officer.
 2. **Review.** Show the eligibility panel: EMI, income ratio, profile with **masked** PAN and Aadhaar.
 3. Salary slip → **View**.
    > "Every document view is written to the audit log."
-4. **Reject** the salary slip with the reason *"Image is blurry, please upload a clearer copy"* and **Confirm rejection**.
-5. Decision → **Request information**, with the same reason → confirm.
-   > "Reject and request-information both require a reason. Each status change writes the status, history, audit and notification in one transaction, then emails the customer."
+4. Decision → **Request information**, with the reason *"Salary slip is blurry. Please upload a clearer copy."* → **Confirm decision**.
+   > "An unusable salary slip isn't rejected on its own: the officer requests information, and a reason is required. Each status change writes the status, history, audit and notification in one transaction, then emails the customer."
 
 ## 4. Customer asks the AI assistant (2 min)
 
@@ -70,7 +71,7 @@ Tab 3, agent.
 1. **Tickets** → open the new ticket. The customer's applications and KYC are shown on the side.
 2. **Analyze ticket.** It returns in about 1–4 seconds.
    > "Two models run in parallel. Jev, a decision model, returns sentiment, category and next-best actions with probabilities. Gemini writes a summary and a draft reply. Below 70% confidence it recommends nothing rather than guessing."
-3. Point at the summary: it knows the salary slip was rejected as blurry, from the officer's reason.
+3. Point at the summary: it knows the salary slip is blurry, from the officer's reason.
 4. **Use as starting point**, edit one sentence, then **Send reply**.
    > "Nothing is ever sent automatically. We store the AI draft next to what the agent actually sent, so we can measure how useful the drafts are."
 5. Mention: before anything goes to either model, PAN, Aadhaar, phone numbers and emails are masked, and names and ids are never sent.
@@ -84,7 +85,7 @@ Tab 3, agent.
 
 ## 7. Admin audit (1 min)
 
-Tab 4, admin: **Audit log**. Point at the claim, the document views, the KYC rejection and verification, each status change, the AI analysis and the reply, all with who and when.
+Tab 4, admin: **Audit log**. Point at the claim, the document views, the salary slip verification, each status change, the AI analysis and the reply, all with who and when.
 
 > "Admins can create staff accounts and read the audit trail, but customers can only ever see their own data. Another customer's id returns 404."
 
