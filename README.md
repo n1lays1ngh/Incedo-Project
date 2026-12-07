@@ -3,6 +3,14 @@
 A banking web app for savings account and loan applications, with customer, officer, support agent, and admin roles.
 Support agents get an AI assistant for tickets, and customers get an AI assistant chat for questions about their own applications.
 
+## Documentation
+
+- [Architecture](docs/architecture.md): system diagram, layers, status flow, AI flows
+- [Security note](docs/security.md): authentication, data protection, AI safeguards, known gaps
+- [API reference](docs/api.md): every endpoint, role and error code
+- [Deploy](docs/deploy.md): AWS, Neon, GitHub Actions and Vercel setup
+- [Demo script](docs/demo-script.md): 12-minute walkthrough with talking points and fallbacks
+
 ## Stack
 
 React + TypeScript (Vite), ASP.NET Core on .NET 10, EF Core, and PostgreSQL.
